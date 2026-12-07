@@ -1,5 +1,49 @@
 # Strategy: Steady Ledger
 
+## v2 (2026-12-07): risk-weighted sizes — ETH 50% / SOL 25% / RAY 24%
+
+v1 bought 33% of total holdings in each asset. v2 keeps everything else identical (5% trailing
+stop, 12-close-high + 1% re-entry at 33%) and only changes the first-buy sizes to ETH 50%,
+SOL 25%, RAY 24% (99% invested, 1% BTC left).
+
+Why: the score is final BTC times (1 − worst drawdown), so a quieter portfolio is worth more
+than a louder one with the same final. The three pairs do not move equally against BTC: on the
+practice window the mean 15-minute move was ETH 0.21%, SOL 0.24%, RAY 0.35%, and the worst
+per-asset drawdown was ETH 1.81%, SOL 3.60%, RAY 4.73%. Weighting toward the quietest pair
+cuts the portfolio drawdown without giving up the rally. The gain is a volatility effect, not
+return-chasing: RAY actually had the highest practice return (+9.86% vs ETH +9.51%), and
+overweighting RAY (25/25/49) scores *worse* than equal weight, while overweighting ETH scores
+better — and on the drift-free flat window, where every asset returns ~0 and only the drawdown
+term differs, 50/25/25 scores 0.9237 vs 0.8972 for equal weight.
+
+Verified (kit local grader, exact integers; sweep harness in /tmp/btc-sweep/sim.mjs, a faithful
+float port of the house engine validated to reproduce v1's 1.0544 exactly):
+
+| Strategy | Practice score | Final | Drawdown | Mirror selloff | Flat | Rally→crash |
+|---|---|---|---|---|---|---|
+| v2 50/25/25 | **1.0618** | 1.0825 | **1.91%** | 0.9142 | 0.9237 | 0.8998 |
+| v1 33/33/33 | 1.0544 | 1.0809 | 2.45% | 0.8965 | 0.8972 | 0.8981 |
+
+Out-of-sample (fresh-drift block-bootstrap windows built from practice returns, drift redrawn
+per window; 200 windows + a separate 100-window holdout):
+
+| Strategy | 200-window mean | Win rate vs v1 | Holdout mean | Holdout win rate |
+|---|---|---|---|---|
+| v2 50/25/25 | 1.0461 | 130/200 | 1.0755 | 63/100 |
+| v1 33/33/33 | 1.0397 | — | 1.0694 | — |
+
+Smooth in the weight (same 200 windows, avg diff vs v1): 40/35/24 +0.27%, 45/30/25 +0.43%,
+50/25/25 +0.64%, 60/20/20 +1.07%. 50/25/25 is the middle of the slope, deliberately not the
+top: it keeps real diversification instead of becoming a single-asset ETH bet.
+
+Rejected in the same sweep (all moved along the tradeoff curve instead of shifting it, or failed
+to replicate on the holdout): portfolio circuit breaker 4% (crash windows +3.6 points, but honest
+mean −0.13% and wins only 9/200 paired windows), wider stops 6–7% (honest mean +0.5–0.6% but
+mirror selloff 0.83–0.87 vs 0.90), no stop at all (honest mean +0.86% but mirror 0.8220),
+entry momentum gates (practice +0.5% but honest mean −1%), ATR-scaled stops, scale-outs,
+profit locks, momentum rotation (practice up to 1.0680 but honest mean −1.3% and worst-decile
+0.959 vs 0.966). v1's 5% stop and slow re-entry were kept exactly as validated.
+
 ## How the bot decides
 
 The bot trades ETH, SOL and RAY against BTC on 15-minute candles. It is deliberately almost a
@@ -7,9 +51,10 @@ buy-and-hold bot, because the score — final BTC times (1 − worst drawdown) �
 than it rewards it: every trade pays a 0.3% fee and fills at the next candle's open, and 15-minute
 BTC-quoted prices are noisy enough that fast signals whipsaw.
 
-1. **Enter once, early.** On its first line for an asset it buys **33% of total holdings**. The three
-   assets together take 99%, leaving 1% BTC. One trade per asset, at the start, captures the whole window
-   when the assets rise against BTC.
+1. **Enter once, early.** On its first line for an asset it buys its risk-weighted share of
+   total holdings: **ETH 50%, SOL 25%, RAY 24%**. The three assets together take 99%, leaving
+   1% BTC. One trade per asset, at the start, captures the whole window when the assets rise
+   against BTC. (v1 bought 33% each; see the v2 note above for why the weights changed.)
 2. **Trailing stop, 5%.** While holding it tracks the highest close since entry. If the close falls **5%
    below that peak** it sells the whole position. The stop is wide enough that it never fired on the
    practice window (worst per-asset drawdown there was 4.7%), so it costs nothing in a rally — but it
