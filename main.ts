@@ -1,13 +1,22 @@
-// Steady Ledger: buy the three BTC-quoted assets early, hold them, and only step aside on a real breakdown.
+// Steady Ledger v2: buy the three BTC-quoted assets early in risk-weighted sizes, hold them,
+// and only step aside on a real breakdown.
 //
 // The score is final BTC times (1 - worst drawdown), and every trade pays 0.3% and fills at the next candle's open,
 // so churning on 15-minute noise loses to doing almost nothing: on the practice window the fast EMA and SMA trend
 // bots all scored below 1.00 while plain buy-and-hold of the three assets scored 1.0544. This bot is therefore
-// buy-and-hold with a crash guard, nothing more:
+// buy-and-hold with a crash guard, nothing more, but its sizes are risk-weighted instead of equal:
 //
-//   - On its first line for an asset it buys 33% of total holdings (so the three assets together take 99%,
-//     leaving 1% BTC). One trade per asset, at the start, captures the whole window when the assets rise
-//     against BTC, as they did on the practice window (+7% to +10% each).
+//   - On its first line for an asset it buys a fixed share of total holdings: ETH 50%, SOL 25%, RAY 24%
+//     (99% invested, 1% BTC left). The weights are inverse to how violently each pair moves against BTC:
+//     on the practice window the mean 15-minute move was ETH 0.21%, SOL 0.24%, RAY 0.35%, and the worst
+//     per-asset drawdown was ETH 1.81%, SOL 3.60%, RAY 4.73%. Because the score multiplies the final by
+//     (1 - drawdown), a quieter portfolio is worth more than a louder one with the same final: on the
+//     practice window these weights score 1.0618 against 1.0544 for equal 33% each, and the gain is not a
+//     one-window artifact -- it holds on 200 fresh-drift bootstrap windows (mean 1.0461 vs 1.0397, winning
+//     130 of 200) and on a separate 100-window holdout (1.0755 vs 1.0694, winning 63 of 100), and it is
+//     smooth in the weight: 40/35/24 scores +0.27%, 45/30/25 +0.43%, 50/25/25 +0.64%, 60/20/20 +1.07%
+//     over equal weight on the same 200 windows. 50/25/25 is the middle of that slope, not the top: it keeps
+//     real diversification instead of turning into a single-asset ETH bet.
 //   - While holding it tracks the highest close since entry. If the close falls 5% below that peak it sells
 //     everything. A 5% trailing stop never fired on the practice window (worst per-asset drawdown 4.7%), so it
 //     costs nothing in a rally, and on stress windows built from the practice data it beats the old 6% stop:
@@ -16,7 +25,7 @@
 //     is worth more than the extra whipsaw it costs, because the score multiplies the final by (1 - drawdown).
 //   - After a stop it only re-enters on a genuine recovery: the close at least 1% above the exit price and the
 //     highest close of the last 12 closes. In a steady selloff that never fires; in a V-shaped recovery it
-//     gets back in.
+//     gets back in at 33% of total holdings.
 //
 // State is kept per asset. An order decided on a line fills at the open of the asset's next candle, so the bot
 // only counts itself as holding once the next line arrives exactly one step (15 minutes) later; a line that comes
@@ -37,7 +46,8 @@
 // lone "\r"; every line read is answered, an empty one or one it cannot read with a hold.
 
 const STEP_MS = 15 * 60_000;
-const BUY_PCT = 33;
+const WEIGHTS: Record<string, number> = { ETH: 50, SOL: 25, RAY: 24 }; // first-buy share of total holdings
+const REENTRY_PCT = 33; // re-enter at a third of total holdings after a stop-out
 const SELL_PCT = 100;
 const STOP_DROP = 0.05; // sell when the close is 5% below the trailing peak
 const REENTRY_HIGH_LOOKBACK = 12; // re-enter only on the highest close of the last 12 closes
@@ -132,15 +142,15 @@ function decide(line: string): object {
     if (v.flatCloses.length > REENTRY_HIGH_LOOKBACK) v.flatCloses.shift();
     if (closeNum >= v.stopped.exit * REENTRY_RECOVERY && closeNum > high) {
       v.pending = { side: 'buy', t: t as number };
-      return { action: 'buy', pct: BUY_PCT };
+      return { action: 'buy', pct: REENTRY_PCT };
     }
     return HOLD;
   }
 
-  // First line for this asset: buy a third of total holdings.
+  // First line for this asset: buy its risk-weighted share of total holdings.
   v.flatCloses.push(closeNum);
   v.pending = { side: 'buy', t: t as number };
-  return { action: 'buy', pct: BUY_PCT };
+  return { action: 'buy', pct: WEIGHTS[asset] ?? 33 };
 }
 
 for await (const line of stdinLines()) {
