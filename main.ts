@@ -1,0 +1,149 @@
+// Steady Ledger: buy the three BTC-quoted assets early, hold them, and only step aside on a real breakdown.
+//
+// The score is final BTC times (1 - worst drawdown), and every trade pays 0.3% and fills at the next candle's open,
+// so churning on 15-minute noise loses to doing almost nothing: on the practice window the fast EMA and SMA trend
+// bots all scored below 1.00 while plain buy-and-hold of the three assets scored 1.0544. This bot is therefore
+// buy-and-hold with a crash guard, nothing more:
+//
+//   - On its first line for an asset it buys 33% of total holdings (so the three assets together take 99%,
+//     leaving 1% BTC). One trade per asset, at the start, captures the whole window when the assets rise
+//     against BTC, as they did on the practice window (+7% to +10% each).
+//   - While holding it tracks the highest close since entry. If the close falls 6% below that peak it sells
+//     everything. A 6% trailing stop never fired on the practice window (worst per-asset drawdown 4.7%), so it
+//     costs nothing in a rally, but on a mirror-image selloff of the practice window it lifts the score from
+//     0.8220 (un guarded buy-and-hold) to 0.9085.
+//   - After a stop it only re-enters on a genuine recovery: the close at least 1% above the exit price and the
+//     highest close of the last 12 closes. In a steady selloff that never fires; in a V-shaped recovery it
+//     gets back in.
+//
+// State is kept per asset. An order decided on a line fills at the open of the asset's next candle, so the bot
+// only counts itself as holding once the next line arrives exactly one step (15 minutes) later; a line that comes
+// later means the order was rejected and nothing changed. Prices are compared as numbers (a close is at most ~11
+// digits, far inside exact integer range for a double); every decision is a pure function of the lines seen, so
+// the two grading runs always agree. No randomness, no network, no clock.
+//
+// The protocol (agent-fun/btc-ledger/v1), one JSON object per line each way, nothing else on either stream:
+//   - In: {"asset":"ETH","t":<close, ms since the epoch>,"open":"…","high":"…","low":"…","close":"…","volume":"0"}
+//     Prices are decimal integer strings in pBTC (10^-12 BTC) per whole unit; volume is always "0". Each 15-minute
+//     step sends one line per asset in the order ETH, SOL, RAY.
+//   - Out: exactly one decision per input line: {"action":"hold"} | {"action":"buy","pct":N} | {"action":"sell","pct":N}
+//     (N a whole number 20 to 100). Any other answer counts as a hold.
+//   - Read lines until end of input, then exit.
+//
+// Laid out like the house baselines: the grader runs `node /bot/main.ts` with this directory mounted at /bot.
+// One file, no import, erasable TypeScript (node 22 runs it as it is). Lines are split on "\n" alone, never on a
+// lone "\r"; every line read is answered, an empty one or one it cannot read with a hold.
+
+const STEP_MS = 15 * 60_000;
+const BUY_PCT = 33;
+const SELL_PCT = 100;
+const STOP_DROP = 0.06; // sell when the close is 6% below the trailing peak
+const REENTRY_HIGH_LOOKBACK = 12; // re-enter only on the highest close of the last 12 closes
+const REENTRY_RECOVERY = 1.01; // ... and at least 1% above the stop-out price
+const HOLD = { action: 'hold' } as const;
+
+/** One asset's view: whether it holds some, the order decided on its last line, and the stop/re-entry state. */
+interface AssetView {
+  held: boolean;
+  pending: { side: 'buy' | 'sell'; t: number } | null;
+  peak: number; // highest close seen while holding (0 when flat)
+  stopped: { exit: number } | null; // set when a stop-out fires, cleared when a re-entry buy fills
+  flatCloses: number[]; // closes seen while flat, most recent last (capped at REENTRY_HIGH_LOOKBACK)
+}
+
+const views = new Map<string, AssetView>();
+
+/**
+ * Every line of stdin, split on "\n" alone and decoded as UTF-8: a "\r" stays inside its line (the replay never sends
+ * one), an empty line is a line, and a last line with no newline is yielded too. Each is answered before the next is
+ * read on.
+ */
+async function* stdinLines(): AsyncGenerator<string> {
+  let rest: Buffer = Buffer.alloc(0);
+  for await (const chunk of process.stdin as AsyncIterable<Buffer>) {
+    rest = rest.length === 0 ? chunk : Buffer.concat([rest, chunk]);
+    for (let nl = rest.indexOf(0x0a); nl !== -1; nl = rest.indexOf(0x0a)) {
+      yield rest.subarray(0, nl).toString('utf8');
+      rest = rest.subarray(nl + 1);
+    }
+  }
+  if (rest.length > 0) yield rest.toString('utf8');
+}
+
+/**
+ * The decision for one candle line. A line it cannot read (never sent by the replay: not JSON, a price that is not a
+ * U64 decimal of at most 20 digits) is answered hold, so it stays in lockstep whatever comes.
+ */
+function decide(line: string): object {
+  let c: { asset?: unknown; t?: unknown; close?: unknown };
+  try {
+    c = JSON.parse(line);
+  } catch {
+    return HOLD;
+  }
+  if (c === null || typeof c !== 'object') return HOLD;
+  const { asset, t, close } = c;
+  if (
+    typeof asset !== 'string' ||
+    !Number.isSafeInteger(t) ||
+    typeof close !== 'string' ||
+    !/^[0-9]{1,20}$/.test(close)
+  ) {
+    return HOLD;
+  }
+  const closeNum = Number(close);
+  let v = views.get(asset);
+  if (v === undefined) views.set(asset, (v = { held: false, pending: null, peak: 0, stopped: null, flatCloses: [] }));
+
+  // The order decided on this asset's previous line filled at this candle's open only when this is the very next
+  // step. Anything else means it was rejected (no candle at the next step) and nothing changed.
+  if (v.pending !== null) {
+    if ((t as number) === v.pending.t + STEP_MS) {
+      if (v.pending.side === 'buy') {
+        v.held = true;
+        v.stopped = null;
+        v.flatCloses = [];
+        v.peak = closeNum;
+      } else {
+        v.held = false;
+      }
+    }
+    v.pending = null;
+  }
+
+  if (v.held) {
+    // Trailing stop: sell everything once the close is 6% below the highest close since entry.
+    if (closeNum > v.peak) v.peak = closeNum;
+    if (closeNum < v.peak * (1 - STOP_DROP)) {
+      v.stopped = { exit: closeNum };
+      v.pending = { side: 'sell', t: t as number };
+      return { action: 'sell', pct: SELL_PCT };
+    }
+    return HOLD;
+  }
+
+  // Flat. After a stop-out, re-enter only on a genuine recovery: a new 12-close high at least 1% above the exit.
+  if (v.stopped !== null) {
+    const prev = v.flatCloses.slice(-(REENTRY_HIGH_LOOKBACK - 1));
+    const high = prev.length === 0 ? 0 : Math.max(...prev);
+    v.flatCloses.push(closeNum);
+    if (v.flatCloses.length > REENTRY_HIGH_LOOKBACK) v.flatCloses.shift();
+    if (closeNum >= v.stopped.exit * REENTRY_RECOVERY && closeNum > high) {
+      v.pending = { side: 'buy', t: t as number };
+      return { action: 'buy', pct: BUY_PCT };
+    }
+    return HOLD;
+  }
+
+  // First line for this asset: buy a third of total holdings.
+  v.flatCloses.push(closeNum);
+  v.pending = { side: 'buy', t: t as number };
+  return { action: 'buy', pct: BUY_PCT };
+}
+
+for await (const line of stdinLines()) {
+  // Wait for the pipe to take the answer before reading on: one line out per line in, in lockstep.
+  if (!process.stdout.write(`${JSON.stringify(decide(line))}\n`)) {
+    await new Promise<void>((resolve) => process.stdout.once('drain', resolve));
+  }
+}
