@@ -10,7 +10,7 @@ BTC-quoted prices are noisy enough that fast signals whipsaw.
 1. **Enter once, early.** On its first line for an asset it buys **33% of total holdings**. The three
    assets together take 99%, leaving 1% BTC. One trade per asset, at the start, captures the whole window
    when the assets rise against BTC.
-2. **Trailing stop, 6%.** While holding it tracks the highest close since entry. If the close falls **6%
+2. **Trailing stop, 5%.** While holding it tracks the highest close since entry. If the close falls **5%
    below that peak** it sells the whole position. The stop is wide enough that it never fired on the
    practice window (worst per-asset drawdown there was 4.7%), so it costs nothing in a rally — but it
    caps the damage in a selloff.
@@ -44,9 +44,17 @@ fact; the diversified 33%-each version is the robust choice for an unseen window
 ## Stress tests (synthetic windows built from the practice data)
 
 - **Mirror-image selloff** (every asset's returns inverted, ≈ −9% vs BTC): buy-and-hold scores 0.8220;
-  Steady Ledger scores **0.9085** — the stop does its job.
+  Steady Ledger scores **0.9062** — the stop does its job.
 - **Flat market** (practice volatility with the drift removed): buy-and-hold 0.9129; Steady Ledger
-  0.9034 — the stop costs about a point when nothing trends.
+  0.8968 — the stop costs about a point and a half when nothing trends.
+- **Rally-then-crash** and **crash-then-rally** synthetics: Steady Ledger scores 0.9109 and 1.0396.
+
+Why 5%: a stop sweep on the same simulator (4%, 5%, 6%, 7%, 8%, 10%, plus a two-close
+confirmation guard) put 5% plain on top — stress mean 0.9384 vs 0.9197 at 6%. 4% fires on the
+practice window itself (score drops to 1.0500), 7–10% protect too late in crashes, and the
+confirmation guard was worse than plain 5% on both crash windows. Selling 1% earlier in a
+breakdown is worth more than the extra whipsaw it costs, because the score multiplies final BTC
+by (1 − drawdown).
 
 ## Implementation notes
 
