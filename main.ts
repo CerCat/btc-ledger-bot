@@ -8,10 +8,12 @@
 //   - On its first line for an asset it buys 33% of total holdings (so the three assets together take 99%,
 //     leaving 1% BTC). One trade per asset, at the start, captures the whole window when the assets rise
 //     against BTC, as they did on the practice window (+7% to +10% each).
-//   - While holding it tracks the highest close since entry. If the close falls 6% below that peak it sells
-//     everything. A 6% trailing stop never fired on the practice window (worst per-asset drawdown 4.7%), so it
-//     costs nothing in a rally, but on a mirror-image selloff of the practice window it lifts the score from
-//     0.8220 (un guarded buy-and-hold) to 0.9085.
+//   - While holding it tracks the highest close since entry. If the close falls 5% below that peak it sells
+//     everything. A 5% trailing stop never fired on the practice window (worst per-asset drawdown 4.7%), so it
+//     costs nothing in a rally, and on stress windows built from the practice data it beats the old 6% stop:
+//     mirror-image selloff 0.9062 vs 0.8687, rally-then-crash 0.9109 vs 0.8611, at a small cost when nothing
+//     trends (flat 0.8968 vs 0.9034, crash-then-rally 1.0396 vs 1.0454). Selling 1% earlier in a breakdown
+//     is worth more than the extra whipsaw it costs, because the score multiplies the final by (1 - drawdown).
 //   - After a stop it only re-enters on a genuine recovery: the close at least 1% above the exit price and the
 //     highest close of the last 12 closes. In a steady selloff that never fires; in a V-shaped recovery it
 //     gets back in.
@@ -37,7 +39,7 @@
 const STEP_MS = 15 * 60_000;
 const BUY_PCT = 33;
 const SELL_PCT = 100;
-const STOP_DROP = 0.06; // sell when the close is 6% below the trailing peak
+const STOP_DROP = 0.05; // sell when the close is 5% below the trailing peak
 const REENTRY_HIGH_LOOKBACK = 12; // re-enter only on the highest close of the last 12 closes
 const REENTRY_RECOVERY = 1.01; // ... and at least 1% above the stop-out price
 const HOLD = { action: 'hold' } as const;
@@ -112,7 +114,7 @@ function decide(line: string): object {
   }
 
   if (v.held) {
-    // Trailing stop: sell everything once the close is 6% below the highest close since entry.
+    // Trailing stop: sell everything once the close is 5% below the highest close since entry.
     if (closeNum > v.peak) v.peak = closeNum;
     if (closeNum < v.peak * (1 - STOP_DROP)) {
       v.stopped = { exit: closeNum };
