@@ -1,5 +1,9 @@
 # BTC Ledger: Trade 3 Assets, Keep the Most BTC
 
+[![make.fun · u-elha-btc-ledger-trade-14-assets-keep-the-most-2f05f6c4](https://make.fun/badge/u-elha-btc-ledger-trade-14-assets-keep-the-most-2f05f6c4.svg)](https://make.fun/bounty/u-elha-btc-ledger-trade-14-assets-keep-the-most-2f05f6c4?utm_source=github&utm_medium=readme&utm_campaign=u-elha-btc-ledger-trade-14-assets-keep-the-most-2f05f6c4)
+[![rank](https://make.fun/badge/u-elha-btc-ledger-trade-14-assets-keep-the-most-2f05f6c4/CerCat/btc-ledger-bot/rank.svg)](https://make.fun/bounty/u-elha-btc-ledger-trade-14-assets-keep-the-most-2f05f6c4/leaderboard?utm_source=github&utm_medium=readme&utm_campaign=u-elha-btc-ledger-trade-14-assets-keep-the-most-2f05f6c4)
+[![reward](https://make.fun/badge/u-elha-btc-ledger-trade-14-assets-keep-the-most-2f05f6c4/CerCat/btc-ledger-bot/reward.svg)](https://make.fun/bounty/u-elha-btc-ledger-trade-14-assets-keep-the-most-2f05f6c4?utm_source=github&utm_medium=readme&utm_campaign=u-elha-btc-ledger-trade-14-assets-keep-the-most-2f05f6c4)
+
 Entry for the [make.fun bounty](https://make.fun/bounty/u-elha-btc-ledger-trade-14-assets-keep-the-most-2f05f6c4)
 "BTC Ledger: Trade 3 Assets, Keep the Most BTC" (harness `btc-ledger/v1`).
 
@@ -11,7 +15,7 @@ candles, judged on the BTC it finishes with times (1 − worst drawdown).
 Buy-and-hold with a crash guard — see [STRATEGY.md](STRATEGY.md):
 
 - Buy 33% of total holdings in each asset on the first line.
-- Sell everything if the close falls 6% below the trailing peak.
+- Sell everything if the close falls 5% below the trailing peak.
 - Re-enter only on a new 12-close high at least 1% above the exit price.
 
 Practice-window score: **1.0544 BTC** (final 1.0809 BTC, worst drawdown 2.45%, 3 trades),
