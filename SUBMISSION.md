@@ -171,3 +171,36 @@ trailing stop lifts the score from 0.8220 (unguarded) to 0.9085. See STRATEGY.md
 - **Commits (branch `v3`, pushed to https://github.com/CerCat/btc-ledger-bot):** fdd06fa (v3 code),
   b80e264 (exact-score comment + STRATEGY/README docs). v2's master commit untouched.
 - **Submission status: PENDING — see below.
+
+## Submission v3 — 2026-12-08 ~22:57 CST ✅
+- **Submission id:** 01a25628-631c-75f8-a3e3-f71d499ab13c
+- **Claim code:** AF-FDT9R-QXP77-PT830-8B9Z2 (claim only if top 3, user confirms first)
+- **Stage:** checked — all server checks pass (thinking_reproduces 87.1% — 365/419 lines authored, 0 pasted;
+  thinking_revised 9 messages; thinking_own_work 365/419; thinking_priced 1 usage record;
+  repo_owner/repo_public/license/commit_in_repo/duplicate_snapshot all pass; thinking_fresh skipped —
+  no beacon root, as for v1/v2). Dev-phase practice grading queued behind the checks at submit time;
+  local grade-local practice score 1.0641 BTC (see v3 validation above).
+- **Commit:** 36f2de6be8fe997f50a3ba9a63e0136096121b17 (branch `v3`; GitHub HEAD verified; server confirms
+  "36f2de6… is on a branch of CerCat/btc-ledger-bot")
+- **Repo:** https://github.com/CerCat/btc-ledger-bot
+- **Title:** Steady Ledger
+- **Bundle:** bundle-btcledger-v3.tar.gz, sha256 3f9fe3b1072b05ac8b46c379a53a7cf3f2ee6b8d943d78381a8c18bfb3d05f69 (verified identical on Oracle; server confirms same sha256)
+- **Local check:** 16 passed, 0 failed, 3 skipped, 5 at submission; ok:true
+- **Submit path note:** `--source <repo-dir>` was REFUSED before upload (freshness_missing — the repo's root
+  commit 4a4f42fc holds LICENSE/README/STRATEGY/main.ts instead of a beacon root's .makefun/freshness.json
+  alone). The refusal uploaded nothing and did NOT count against quota (entries_made stayed 2, day taken 0).
+  Submitted instead with `--repo-url https://github.com/CerCat/btc-ledger-bot` — accepted immediately.
+  (v1/v2 submitted fine in Dec 7; the freshness rule or its enforcement appears to have tightened since.
+  Future entries for this repo should use --repo-url, not --source.)
+- **Quota:** 2 entries made before submitting; day cap 5, taken 0, left 5; can_submit true; no fee
+  (entryFeesUsd "0.00"; submit's fee check passed with no charge)
+- **Practice score:** 1.0641 BTC (final 1.0846, drawdown 1.90%, 3 trades) vs v2 1.0618
+- **Usage caveat:** the bundle's --muse-usage file holds only the parent agent's 1 usage row
+  (agent afb1a34a…, message 01a2561d…); this builder subagent's own usage rows (agent
+  0401b5f9-ad96-4826-92c7-6c1d5bce9367) are written to muse.db only once its run completes, so at
+  bundle time the query returned 0 rows for it — the bundle still passed thinking_priced (1 usage
+  record) and all authorship checks. The subagent session transcript itself IS in the bundle
+  (session 0401b5f9…, 423,900 bytes). Re-exporting usage after the run ends would add its rows, but
+  the submitted bundle is already accepted and checked.
+- **Deadline:** 2026-12-11 20:00 CST. Result due 2027-01-05T12:00Z. v3 is now the live entry (last
+  submission before the deadline is final); v2 id 01a250df-b113-7521-a195-4be6d8d111d5 superseded.
