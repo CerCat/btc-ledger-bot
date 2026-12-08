@@ -14,13 +14,16 @@ candles, judged on the BTC it finishes with times (1 − worst drawdown).
 
 Buy-and-hold with a crash guard — see [STRATEGY.md](STRATEGY.md):
 
-- Buy risk-weighted shares on the first line: ETH 50%, SOL 25%, RAY 24% of total holdings.
+- Buy risk-weighted shares on the first line: ETH 55%, SOL 20%, RAY 25% of total holdings.
 - Sell everything if the close falls 5% below the trailing peak.
-- Re-enter only on a new 12-close high at least 1% above the exit price.
+- After a stop-out, stay in BTC: no re-entry (v3 — the sweep showed re-entering after a breakdown
+  loses on average; see STRATEGY.md).
 
-Practice-window score: **1.0618 BTC** (final 1.0825 BTC, worst drawdown 1.91%, 3 trades),
-backtested against the house engine on the kit's frozen practice dataset. v1 (equal 33% each)
-scored 1.0544 with a 2.45% drawdown.
+Practice-window score: **1.0641 BTC** (final 1.0846 BTC, worst drawdown 1.90%, 3 trades),
+backtested against the house engine on the kit's frozen practice dataset. v2 (50/25/24 with
+re-entry) scored 1.0618 with a 1.91% drawdown; v1 (equal 33% each) scored 1.0544 with a 2.45%
+drawdown. Out of sample, v3 beats v2 by +0.76% mean score on 1,000 fresh-drift bootstrap windows
+(winning 612/1,000 paired), replicated on two further independent seed sets.
 
 ## Run
 

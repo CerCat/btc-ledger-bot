@@ -12,8 +12,8 @@
 //     window the mean 15-minute move was ETH 0.21%, SOL 0.24%, RAY 0.35%, and the worst per-asset drawdown was
 //     ETH 1.81%, SOL 3.60%, RAY 4.73%. Because the score multiplies the final by (1 - drawdown), a quieter
 //     portfolio is worth more than a louder one with the same final. Verified by the kit's local grader on the
-//     practice window, these weights score 1.0641 BTC (final 1.0844, worst drawdown 1.90%) against 1.0618 BTC
-//     (final 1.0825, drawdown 1.91%) for v2's 50/25/24 -- the gain is small on this one window, but it is the
+//     practice window, these weights score 1,064,051,486,343 pBTC (final 1.0846 BTC, worst drawdown 1.90%)
+//     against 1,061,815,958,768 pBTC (final 1.0825, drawdown 1.91%) for v2's 50/25/24 -- the gain is small on
 //     same direction as the out-of-sample sweep below, and the weights sit on the same smooth slope v2 found
 //     (40/35/24 +0.27%, 45/30/25 +0.43%, 50/25/25 +0.64%, 60/20/20 +1.07% over equal weight on 200 bootstrap
 //     windows), not at a cliff edge.
@@ -29,9 +29,9 @@
 //     broken down, and the trigger fires on dead-cat bounces as often as on real recoveries, so the re-entered
 //     position re-exposes the portfolio to the very drawdown the stop just cut, plus another 0.3% fee. On 1,000
 //     fresh-drift block-bootstrap windows (drift redrawn per window, so no reliance on the practice rally
-//     repeating) no-re-entry beats v2's re-entry by +0.8% of mean score (0.9954 vs 0.9873) and wins 644 of 1,000
-//     paired windows, with the 10th percentile 2.1 points better (0.912 vs 0.892); the gain replicates on two
-//     further independent seed sets (200 windows: +0.70% and +0.84% mean). The one scenario where re-entry
+//     repeating) no-re-entry beats v2's re-entry by +0.76% of mean score (0.9949 vs 0.9873) and wins 612 of
+//     1,000 paired windows, with the 10th percentile 2.1 points better (0.912 vs 0.892); the gain replicates on
+//     two further independent seed sets (200 windows: +0.65% and +0.79% mean, winning 120/200 each). The
 //     pays is a flat, mean-reverting market (artificial flat stress window: v2 0.9200 vs v3 0.8938), where the
 //     stop fires on noise and the price comes back -- accepted, because a trending or drifting window is the
 //     far more likely final, and in the V-shaped crash-then-rally stress the re-entry never even fires

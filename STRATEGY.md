@@ -1,5 +1,47 @@
 # Strategy: Steady Ledger
 
+## v3 (2026-12-08): no re-entry after a stop-out; weights ETH 55% / SOL 20% / RAY 25%
+
+v2 bought 50/25/24 and, after a 5% trailing stop fired, re-entered at 33% on a new 12-close high
+at least 1% above the exit price. v3 keeps the 5% stop and changes two things:
+
+1. **No re-entry.** Once stopped out, an asset stays in BTC for the rest of the window.
+2. **Weights 55/20/25** (100% invested, same risk-weighting logic as v2, one step further along
+   the slope v2 found).
+
+Why no re-entry: the trigger fires on dead-cat bounces as often as on real recoveries, so the
+re-entered position re-exposes the portfolio to the very drawdown the stop just cut, plus another
+0.3% fee. On 1,000 fresh-drift block-bootstrap windows (drift redrawn per window, so nothing
+relies on the practice rally repeating) no-re-entry beats v2's re-entry by **+0.76% mean score
+(0.9949 vs 0.9873), winning 612/1,000 paired windows, 10th percentile 0.912 vs 0.892**; the gain
+replicates on two further independent seed sets (200 windows: +0.65% and +0.79% mean, winning
+120/200 each) and on a 400-window set (+0.80%). A stricter re-entry (24-close high, +2%/+3%
+above the exit) keeps only about half the gain, and re-entering ETH alone keeps even less, so the
+clean rule is: once out, stay out. The one scenario where re-entry pays is a flat, mean-reverting
+market (artificial flat stress: v2 0.9200 vs v3 0.8938) — accepted, because in the V-shaped
+crash-then-rally stress the re-entry never even fires (both score 1.0413, 4 trades each).
+
+Verified (kit local grader, exact integers; sweep harness in ~/workspace/btc-ledger-sweep/,
+a faithful float port of the house engine validated to reproduce v1's 1.0544 and v2's 1.0618
+exactly):
+
+| Strategy | Practice score | Final | Drawdown | Mirror selloff | Flat | Rally→crash | Crash→rally |
+|---|---|---|---|---|---|---|---|
+| v3 55/20/25, no re-entry | **1.0641** | 1.0846 | **1.90%** | 0.9128 | 0.8938 | 0.9037 | 1.0408 |
+| v2 50/25/24, re-entry | 1.0618 | 1.0825 | 1.91% | 0.9142 | 0.9200 | 0.9031 | 1.0413 |
+| v1 33/33/33, re-entry | 1.0544 | 1.0809 | 2.45% | 0.8965 | 0.8972 | 0.8981 | 1.0439 |
+
+Rejected in the same sweep (all moved along the tradeoff curve or failed the holdout): heavier
+ETH alone without the re-entry change (60/20/20: kept-drift +0.31% but fresh-drift −0.10% mean --
+the weight slope does not survive a fresh drift; v3's weights were picked for the practice +
+bootstrap combination, not for the slope alone), 100% ETH (+0.82% kept-drift, −0.73%
+fresh-drift), cash buffers below 100% invested (mean worse on both fresh and kept drift, only the
+10th percentile better), partial stops (sell half at 5%, rest at 10%: fresh-drift −2.3% mean),
+low-triggered stops (practice 1.0385), re-entry at 50%/66%/100% or at the first-buy weights
+(all slightly worse than 33% on fresh drift). The banned directions were not retried: 4%
+circuit breaker, wider stops, no stop, momentum gates, ATR stops, scale-outs, profit locks,
+momentum rotation.
+
 ## v2 (2026-12-07): risk-weighted sizes — ETH 50% / SOL 25% / RAY 24%
 
 v1 bought 33% of total holdings in each asset. v2 keeps everything else identical (5% trailing
@@ -59,9 +101,9 @@ BTC-quoted prices are noisy enough that fast signals whipsaw.
    below that peak** it sells the whole position. The stop is wide enough that it never fired on the
    practice window (worst per-asset drawdown there was 4.7%), so it costs nothing in a rally — but it
    caps the damage in a selloff.
-3. **Re-enter only on a real recovery.** After a stop-out it stays in BTC until the close is both **at
-   least 1% above the exit price** and **the highest close of the last 12 closes**. In a steady selloff
-   that never fires; in a V-shaped recovery it gets back in at 33%.
+3. **No re-entry after a stop-out (v3).** After selling, the asset stays in BTC for the rest of
+   the window. v2 re-entered at 33% on a new 12-close high at least 1% above the exit price; the
+   sweep showed that loses on average (see the v3 note above), so v3 drops it.
 
 ## What it does not do
 
