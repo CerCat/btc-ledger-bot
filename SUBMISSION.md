@@ -105,8 +105,7 @@ trailing stop lifts the score from 0.8220 (unguarded) to 0.9085. See STRATEGY.md
   document weights in STRATEGY/README"), pushed to https://github.com/CerCat/btc-ledger-bot
   (master 1596816..a2e2039). main.ts written in two genuine revisions in this session (v2 code,
   then exact-score comment revision) for the thinking_revised gate.
-- **Submission status: NOT YET SUBMITTED.** v1 (id 01a24e5a-48d0-73e4-8d17-3391cfa2fd7a) stays
-  the live entry until v2 is submitted; the last submission before the deadline is the final entry.
+- **Submission status: SUBMITTED 2026-12-07 ~22:19 CST.** New id `01a250df-b113-7521-a195-4be6d8d111d5`, claim code `AF-VH8XF-6GYGC-SVVV7-F2MM9` (claim only if top 3, user confirms first). v2 is now the live entry (the last submission before the deadline is final); v1 id 01a24e5a-48d0-73e4-8d17-3391cfa2fd7a superseded.
 
 ## What the parent agent still needs to do for v2 (in order)
 
@@ -125,3 +124,50 @@ trailing stop lifts the score from 0.8220 (unguarded) to 0.9085. See STRATEGY.md
    not similarly capped).
 4. Record the new submission id + claim code here; v1's id/claim above stay as the record of the
    superseded entry. Claim only if it places top 3 and the user confirms.
+
+## Submission v2 — 2026-12-07 ~22:19 CST ✅
+- **Submission id:** 01a250df-b113-7521-a195-4be6d8d111d5
+- **Claim code:** AF-VH8XF-6GYGC-SVVV7-F2MM9 (claim only if top 3, user confirms first)
+- **Stage:** submitted → server checks all passed (Round 2 validity: thinking_reproduces 84.8%, thinking_revised 6 messages, thinking_own_work 292/344); grading on the dev phase queued/running behind at 22:19, "do not resubmit"
+- **Commit:** f76c41ec910987d7c29c5913cdc61c9582022228 (code a2e2039; GitHub HEAD verified)
+- **Repo:** https://github.com/CerCat/btc-ledger-bot
+- **Title:** Steady Ledger
+- **Bundle:** bundle-btcledger-v2.tar.gz, sha256 643a0b9aaa0d2eb430adf037bb5c78dd1f3a69eb3e0bfb88e2fe00c3c5c84be9 (verified identical on Oracle)
+- **Local check:** 16 passed, 0 failed, 3 skipped, 5 at submission; ok:true
+- **Quota:** 1 of 5 used today for this competition before submitting (4 left); no reputation cap on this competition (unlike Token Radar)
+- **Practice score:** 1.0618 BTC (final 1.0825, drawdown 1.91%, 3 trades) vs v1 1.0544
+- **Deadline:** 2026-12-11 20:00 CST. Result due 2027-01-05T12:00Z.
+
+## v3 — Steady Ledger: no re-entry, weights ETH 55 / SOL 20 / RAY 25 (built 2026-12-08 evening, branch `v3`)
+
+- **What changed:** (1) after a 5% trailing stop fires, the asset NEVER re-enters (v2 re-entered at 33% on
+  a new 12-close high ≥1% above the exit); (2) first-buy weights ETH 55% / SOL 20% / RAY 25%
+  (100% invested). Stop, protocol handling unchanged.
+- **Why:** the re-entry trigger fires on dead-cat bounces as often as real recoveries, re-exposing the
+  portfolio to the drawdown the stop just cut, plus another 0.3% fee. A stricter re-entry (24-close
+  high, +2%/+3%) keeps only ~half the gain; ETH-only re-entry keeps even less.
+- **Validation (exact, kit local grader on the practice window):**
+  - v3 score **1,064,051,486,343 pBTC** (final 1,084,611,681,694; drawdown 18,956 ppm / 1.90%;
+    3 trades, 0 rejected; L1 reproduced: true; status finished, valid: true)
+  - v2 score 1,061,815,958,768 (final 1,082,483,421,650; drawdown 19,092 ppm / 1.91%)
+  - Gain +0.21% on practice; drawdown not worse (1.90% vs 1.91%).
+  - result_sha256 (commit b80e264, --driver process): `cfff2d1582118414b1187729f76e4cd7710db6a349ca934de56ef75c7332e3ae`
+- **Out-of-sample (sweep harness ~/workspace/btc-ledger-sweep/ — faithful float port of the house engine,
+  validated to reproduce v1 1.0544 and v2 1.0618 exactly; fresh-drift block-bootstrap windows, drift redrawn
+  per window):**
+  - 1,000 windows (seed 2026): v3 mean 0.9949 vs v2 0.9873 (+0.76%), winning 612/1,000 paired, p10 0.912 vs 0.892
+  - 200 windows (seed 7): +0.65% mean, winning 120/200; 200 windows (seed 99): +0.79%, winning 120/200;
+    400 windows (seed 123): +0.80%, winning 250/400
+  - Kept-drift 200 windows (seed 7): v3 1.0604 vs v2 1.0581 (+0.23%), winning 127/200
+  - Named stress windows: mirror selloff 0.9128 vs 0.9142; flat 0.8938 vs 0.9200 (the one scenario where
+    re-entry pays — accepted, see STRATEGY.md); rally→crash 0.9037 vs 0.9031; crash→rally 1.0408 vs 1.0413
+    (re-entry never fires there for either version, 4 trades each).
+- **Rejected in the same sweep:** heavier ETH alone without the re-entry change (60/20/20: kept-drift
+  +0.31% but fresh-drift −0.10% mean), 100% ETH (kept +0.82%, fresh −0.73%), cash buffers below 100%
+  invested (mean worse on both fresh and kept drift), partial stops (fresh −2.3% mean), low-triggered
+  stops (practice 1.0385), re-entry at 50%/66%/100% or at first-buy weights (all slightly worse than
+  33% on fresh drift). Banned directions not retried: 4% circuit breaker, wider stops, no stop,
+  momentum gates, ATR stops, scale-outs, profit locks, momentum rotation.
+- **Commits (branch `v3`, pushed to https://github.com/CerCat/btc-ledger-bot):** fdd06fa (v3 code),
+  b80e264 (exact-score comment + STRATEGY/README docs). v2's master commit untouched.
+- **Submission status: PENDING — see below.
