@@ -233,6 +233,72 @@ trailing stop lifts the score from 0.8220 (unguarded) to 0.9085. See STRATEGY.md
 - **Deadline:** 2026-12-11 20:00 CST. Result due 2027-01-05T12:00Z. v4 is now the live entry (last
   submission before the deadline is final); v3 id 01a25628-631c-75f8-a3e3-f71d499ab13c superseded.
 
+## v5 — Steady Ledger: SOL stop 5% → 4% (stops now ETH 3% / SOL 4% / RAY 5%) (built 2026-12-10, branch `v5`)
+
+- **What changed:** only SOL's trailing stop — 5% to 4%. Weights 55/20/25, no re-entry, protocol
+  handling unchanged.
+- **Why:** SOL is the middle pair (15-min return sd 0.37%, worst practice drawdown 3.60%), so a 4%
+  stop is ~11 sigma of single-step noise and sits just above its worst practice drawdown — it never
+  fires on the practice window. Same discipline as v4's ETH choice: SOL 4.5% scores a smaller gain,
+  and SOL 3.5% scores a touch more on bootstrap means but fires on the practice window itself
+  (score 1.0453, 4 trades), so 4% is the middle of the slope.
+- **Validation (exact, kit local grader on the practice window):**
+  - v5 score **1,064,051,486,343 pBTC** (final 1,084,611,681,694; drawdown 18,956 ppm / 1.90%;
+    3 trades, 0 rejected; L1 reproduced: true; status finished, valid: true) — IDENTICAL to v4/v3,
+    as designed: no stop fires on the practice window.
+  - result_sha256 (commit c320765, --driver process, after comment edits): `522ebcc314fabfd4455811a67724fe8558e34b48bc5d75ca494fe10ba082cce6`
+- **Out-of-sample (sweep harness ~/workspace/btc-ledger-sweep/sim10.mjs screen, sim11.mjs holdout —
+  same faithful float port of the house engine; fresh-drift block-bootstrap windows, drift redrawn
+  per window):**
+  - 1,000 windows (seed 2026): v5 mean 1.0031 vs v4 1.0018 (+0.12%), winning 538/1,000 paired,
+    p10 0.933 vs 0.931
+  - Replication: 200 windows (seed 7): +0.10%, winning 103/200; 200 windows (seed 99): +0.04%,
+    winning 97/200; 400 windows (seed 123): +0.09%, winning 214/400
+  - Holdout (seed 555, 1,000 windows, never used in selection): +0.08%, winning 522/1,000, p10
+    0.933 vs 0.932
+  - Kept-drift 200 windows (seed 7): v5 1.0580 vs v4 1.0588 (−0.08% — the only cost); seed 99:
+    −0.11%
+  - Named stress windows: mirror selloff 0.9562 vs 0.9485; flat 0.9179 vs 0.9147; rally→crash
+    0.9502 vs 0.9427; crash→rally 1.0408 vs 1.0408 (identical)
+- **Rejected in the same sweep:** SOL 3.5% (fires on practice, 1.0453), RAY 4% and 4.5% (both fire
+  on practice, 1.0379 / 1.0349), ETH 2.5% (better bootstrap means, +0.82% on 1,000 windows, but
+  fails the stress windows — mirror 0.9191 and rally-crash 0.9100 vs 0.9485 / 0.9427 for the 3%
+  stop, so the tighter stop whipsaws in rallies), stop-on-low instead of stop-on-close (practice
+  0.9993, crash-rally 0.9846), weight moves to 55/25/20, 50/20/30 and 55/15/30 (practice gains
+  that do not replicate out of sample; 55/15/30 scores 1.0659 on practice but −0.18% mean on fresh
+  drift). Banned directions not retried: 4% circuit breaker, no stop, momentum gates, ATR stops,
+  scale-outs, profit locks, momentum rotation.
+- **Commits (branch `v5`, pushed to https://github.com/CerCat/btc-ledger-bot):** 5c6780d (v5 code),
+  c320765 (exact-score comment + STRATEGY/README docs). v4's branch untouched.
+- **Submission status: SUBMITTED — see below.**
+
+## Submission v5 — 2026-12-10 ~15:52 CST ✅
+- **Submission id:** 01a25ef0-1f65-7394-aeb4-8b1b120b18bb
+- **Claim code:** AF-KNX7D-5Y8BE-KXJ0F-B7EPB (claim only if top 3, user confirms first)
+- **Stage:** checked — all server checks pass (thinking_reproduces 89.9% — 548/609 lines authored,
+  0 pasted; thinking_revised 16 messages; thinking_own_work 548/609; thinking_priced 29 usage
+  records; repo_owner/repo_public/license/commit_in_repo/duplicate_snapshot all pass at
+  submission; thinking_fresh skipped — no beacon root, as for v1/v2/v3/v4). Dev-phase grading:
+  under way ("Round 5 passed every validity check"); final result due 2027-01-05T12:00Z.
+- **Commit:** c320765eaadcaa88ef53e1a345a4e23faf9e5f5f (branch `v5`; GitHub HEAD verified via
+  ls-remote; server confirms same commit)
+- **Repo:** https://github.com/CerCat/btc-ledger-bot
+- **Title:** Steady Ledger
+- **Bundle:** bundle-btcledger-v5.tar.gz, sha256 f4a9332c929e06114d67a51391127afa70a449c0eb2e93eafbcf4398f0e66fdb (verified identical on Oracle; 17 sessions, 20 files, 10,252,522 bytes)
+- **Local check:** 16 passed, 0 failed, 3 skipped, 5 at submission; ok:true
+- **Bundle note:** first bundle run refused (missing agent-facts provider) — fixed with
+  `--provider ipnext --model ipnext/avocado-5.17-v2` (plus --effort default, --mcp none). Usage
+  file holds 29 rows of the parent agent (e7368bba) — 20 from the v4 window + 9 new ones since;
+  this builder subagent's own usage rows are written to muse.db only once its run completes, so
+  at bundle time the query returned 0 rows for it; the bundle still passed thinking_priced (29
+  usage records) and all authorship checks, as v4 did with 20 rows.
+- **Quota:** 4 entries made before submitting; day cap 5, left 4; hard limit 36/40; can_submit
+  true; no fee (entryFeesUsd "0.00"); no reputation cap on this competition (unlike Token Radar)
+- **Practice score:** 1.0641 BTC (final 1.0846, drawdown 1.90%, 3 trades) — identical to v4/v3;
+  the gain is out-of-sample only (fresh-drift +0.04–0.12% mean across five sets)
+- **Deadline:** 2026-12-11 20:00 CST. Result due 2027-01-05T12:00Z. v5 is now the live entry (last
+  submission before the deadline is final); v4 id 01a25e90-f479-7123-b815-e06c4f0426e8 superseded.
+
 ## Submission v3 — 2026-12-08 ~22:57 CST ✅
 - **Submission id:** 01a25628-631c-75f8-a3e3-f71d499ab13c
 - **Claim code:** AF-FDT9R-QXP77-PT830-8B9Z2 (claim only if top 3, user confirms first)
