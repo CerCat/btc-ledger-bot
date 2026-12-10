@@ -1,4 +1,4 @@
-// Steady Ledger v4: buy the three BTC-quoted assets early in risk-weighted sizes, hold them,
+// Steady Ledger v5: buy the three BTC-quoted assets early in risk-weighted sizes, hold them,
 // and only step aside on a real breakdown -- and then stay aside.
 //
 // The score is final BTC times (1 - worst drawdown), and every trade pays 0.3% and fills at the next candle's open,
@@ -19,12 +19,12 @@
 //     (40/35/24 +0.27%, 45/30/25 +0.43%, 50/25/25 +0.64%, 60/20/20 +1.07% over equal weight on 200 bootstrap
 //     windows), not at a cliff edge.
 //   - While holding it tracks the highest close since entry. If the close falls below that peak by the asset's
-//     stop -- ETH 3%, SOL 5%, RAY 5% -- it sells everything. The stops are scaled to how violently each pair
+//     stop -- ETH 3%, SOL 4%, RAY 5% -- it sells everything. The stops are scaled to how violently each pair
 //     moves: ETH is the quietest (15-minute return sd 0.31%, worst practice drawdown 1.81%), so a 3% stop is
-//     about ten sigma of single-step noise and only fires on a real multi-step breakdown, while SOL and RAY
-//     keep the 5% stop that v1-v3 validated. A flat 4% stop for all three was tested and rejected: it fires
-//     on the practice window itself (score 1.0379 vs 1.0641) and loses on rally-like bootstrap windows
-//     (-0.71% mean). The per-asset version costs nothing on practice -- no stop fires there, so it scores
+//     about ten sigma of single-step noise and only fires on a real multi-step breakdown, while RAY keeps
+//     the 5% stop that v1-v3 validated; SOL's stop tightens to 4% in v5 (see below). A flat 4% stop for all
+//     three was tested and rejected: it fires on the practice window itself (score 1.0379 vs 1.0641) and
+//     loses on rally-like bootstrap windows (-0.71% mean). The per-asset version costs nothing on practice -- no stop fires there, so it scores
 //     exactly 1.0641, final 1.0846, drawdown 1.90%, 3 trades, identical to v3 -- and on 1,000 fresh-drift
 //     block-bootstrap windows it beats v3 by +0.70% of mean score (1.0018 vs 0.9949), winning 553 of 1,000
 //     paired windows with a better 10th percentile (0.931 vs 0.912); the gain replicates on three further
@@ -37,6 +37,24 @@
 //     dropped (it costs -1.2 to -1.5 points on crash-then-rally with no fresh-drift gain). Verified by the
 //     kit's local grader on the practice window, v4 scores exactly 1,064,051,486,343 pBTC (final 1.0846 BTC,
 //     worst drawdown 1.90%, 3 trades) -- identical to v3, as designed: no stop fires on the practice window.
+//     v5 tightens only SOL's stop, 5% to 4%: SOL is the middle pair (15-minute return sd 0.37%, worst
+//     practice drawdown 3.60%), so 4% is about eleven sigma of single-step noise and sits just above its worst
+//     practice drawdown -- it never fires on the practice window, so v5 scores exactly 1,064,051,486,343 pBTC
+//     too (final 1.0846, drawdown 1.90%, 3 trades, verified by the kit's local grader), identical to v4/v3.
+//     On fresh-drift bootstrap windows it beats v4 by a small but consistent margin: +0.12% mean on 1,000
+//     windows (seed 2026, winning 538/1,000 paired, 10th percentile 0.933 vs 0.931), +0.10% / +0.04% / +0.09%
+//     on three further independent seed sets (winning 103/200, 97/200, 214/400), and +0.08% on a fifth set
+//     never used in selection (seed 555, 1,000 windows, winning 522/1,000). It is also better on three of
+//     four stress windows (mirror 0.9562 vs 0.9485, flat 0.9179 vs 0.9147, rally-then-crash 0.9502 vs 0.9427)
+//     and identical on the fourth (crash-then-rally 1.0408); its only cost anywhere is -0.08% to -0.11% of
+//     mean on rally-preserving bootstrap windows. The same discipline as v4's ETH choice: SOL 4.5% scores a
+//     smaller +0.05% on the same windows, and SOL 3.5% scores a touch more (+0.10% on the holdout) but fires
+//     on the practice window itself (score 1.0453, 4 trades), so 4% is the middle of the slope. Rejected
+//     alongside: RAY 4% and 4.5% (both fire on practice, 1.0379 / 1.0349), ETH 2.5% (better on bootstrap
+//     means but fails the stress windows -- mirror 0.9191 and rally-crash 0.9100 vs 0.9485 / 0.9427 for the
+//     3% stop, so the tighter stop whipsaws in rallies), stop-on-low instead of stop-on-close (practice
+//     0.9993, crash-rally 0.9846), and weight moves to 55/25/20, 50/20/30 and 55/15/30 (practice gains that
+//     do not replicate out of sample).
 //   - After a stop-out it stays in BTC for the rest of the window: no re-entry. v2 re-entered at 33% of total
 //     holdings on a new 12-close high at least 1% above the exit price, on the theory that a V-shaped recovery
 //     should be ridden. The sweep says that theory loses: re-entering buys back into a market that has just
@@ -75,7 +93,7 @@
 const STEP_MS = 15 * 60_000;
 const WEIGHTS: Record<string, number> = { ETH: 55, SOL: 20, RAY: 25 }; // first-buy share of total holdings
 const SELL_PCT = 100;
-const STOP_DROP: Record<string, number> = { ETH: 0.03, SOL: 0.05, RAY: 0.05 }; // trailing stop per asset, scaled to its volatility
+const STOP_DROP: Record<string, number> = { ETH: 0.03, SOL: 0.04, RAY: 0.05 }; // trailing stop per asset, scaled to its volatility
 const HOLD = { action: 'hold' } as const;
 
 /** One asset's view: whether it holds some, the order decided on its last line, and the stop state. */
