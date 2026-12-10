@@ -1,5 +1,46 @@
 # Strategy: Steady Ledger
 
+## v4 (2026-12-10): volatility-scaled trailing stops — ETH 3% / SOL 5% / RAY 5%
+
+v3 used a flat 5% trailing stop for all three assets. v4 keeps everything else identical
+(weights 55/20/25, no re-entry) and scales the stop to how violently each pair moves against
+BTC: ETH 3%, SOL 5%, RAY 5%.
+
+Why: ETH is the quietest pair (15-minute return sd 0.31%, worst practice drawdown 1.81%), so a
+3% stop is about ten sigma of single-step noise and only fires on a real multi-step breakdown,
+while SOL (sd 0.37%, worst drawdown 3.60%) and RAY (sd 0.46%, worst drawdown 4.73%) keep the
+5% stop v1–v3 validated. The stop is the only crash protection once re-entry is gone, so
+selling 2% earlier on the asset that is 55% of the portfolio is worth more than the extra
+whipsaw it costs — but only for the quiet asset. A flat 4% stop for all three was tested and
+rejected: it fires on the practice window itself (score 1.0379 vs 1.0641) and loses on
+rally-preserving bootstrap windows (−0.71% mean). Widening RAY's stop to 6–6.5% was tested and
+dropped: it costs −1.2 to −1.5 points on crash-then-rally stress with no fresh-drift gain.
+
+Verified (kit local grader, exact integers; sweep harness in ~/workspace/btc-ledger-sweep/,
+a faithful float port of the house engine validated to reproduce v1's 1.0544, v2's 1.0618 and
+v3's 1.0641 exactly):
+
+| Strategy | Practice score | Final | Drawdown | Mirror selloff | Flat | Rally→crash | Crash→rally |
+|---|---|---|---|---|---|---|---|
+| v4 55/20/25, stops 3/5/5 | **1.0641** | 1.0846 | **1.90%** | 0.9485 | 0.9147 | 0.9427 | 1.0408 |
+| v3 55/20/25, stop 5% | **1.0641** | 1.0846 | **1.90%** | 0.9128 | 0.8938 | 0.9037 | 1.0408 |
+| v2 50/25/24, re-entry | 1.0618 | 1.0825 | 1.91% | 0.9142 | 0.9200 | 0.9031 | 1.0413 |
+| v1 33/33/33, re-entry | 1.0544 | 1.0809 | 2.45% | 0.8965 | 0.8972 | 0.8981 | 1.0439 |
+
+Out-of-sample (fresh-drift block-bootstrap windows built from practice returns, drift redrawn
+per window; 1,000 windows seed 2026 + 200/200/400-window replication sets seeds 7/99/123):
+
+| Strategy | 1000w mean | Win rate vs v3 | Seed 7 | Seed 99 | Seed 123 | Kept-drift |
+|---|---|---|---|---|---|---|
+| v4 stops 3/5/5 | 1.0018 | 553/1,000 | +0.71% | +0.67% | +0.74% | −0.15% |
+| v3 stop 5% | 0.9949 | — | — | — | — | — |
+
+The gain is a smooth slope, not a cliff: ETH stops of 3.5% and 2.5% score +0.48% and +0.82%
+on the same 1,000 windows, so 3% sits in the middle of it (the same discipline as v2's weight
+choice). v4's only cost anywhere is −0.15% of mean on rally-preserving bootstrap windows, and
+it is identical to v3 on the practice window and on crash-then-rally stress — the improvement
+is crash protection that costs nothing in a rally.
+
 ## v3 (2026-12-08): no re-entry after a stop-out; weights ETH 55% / SOL 20% / RAY 25%
 
 v2 bought 50/25/24 and, after a 5% trailing stop fired, re-entered at 33% on a new 12-close high
@@ -94,13 +135,15 @@ than it rewards it: every trade pays a 0.3% fee and fills at the next candle's o
 BTC-quoted prices are noisy enough that fast signals whipsaw.
 
 1. **Enter once, early.** On its first line for an asset it buys its risk-weighted share of
-   total holdings: **ETH 50%, SOL 25%, RAY 24%**. The three assets together take 99%, leaving
-   1% BTC. One trade per asset, at the start, captures the whole window when the assets rise
-   against BTC. (v1 bought 33% each; see the v2 note above for why the weights changed.)
-2. **Trailing stop, 5%.** While holding it tracks the highest close since entry. If the close falls **5%
-   below that peak** it sells the whole position. The stop is wide enough that it never fired on the
-   practice window (worst per-asset drawdown there was 4.7%), so it costs nothing in a rally — but it
-   caps the damage in a selloff.
+   total holdings: **ETH 55%, SOL 20%, RAY 25%**. The three assets together take 100%. One trade
+   per asset, at the start, captures the whole window when the assets rise against BTC. (v1 bought
+   33% each; v2 bought 50/25/24; see the v2/v3 notes above for why the weights changed.)
+2. **Trailing stop, volatility-scaled (v4).** While holding it tracks the highest close since entry.
+   If the close falls below that peak by the asset's stop -- **ETH 3%, SOL 5%, RAY 5%** -- it sells
+   the whole position. ETH's stop is tighter because it is the quietest pair: a 3% drop is about ten
+   sigma of its 15-minute noise, so it only fires on a real breakdown, and it never fired on the
+   practice window (worst per-asset drawdown there was 1.81% for ETH, 4.73% for RAY), so it costs
+   nothing in a rally -- but it caps the damage in a selloff, earlier than the old flat 5% stop.
 3. **No re-entry after a stop-out (v3).** After selling, the asset stays in BTC for the rest of
    the window. v2 re-entered at 33% on a new 12-close high at least 1% above the exit price; the
    sweep showed that loses on average (see the v3 note above), so v3 drops it.

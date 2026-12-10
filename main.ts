@@ -34,7 +34,9 @@
 //     (crash-then-rally 1.0408), and its only cost anywhere is -0.15% of mean on rally-preserving bootstrap
 //     windows. The slope is smooth, not a cliff: ETH stops of 3.5% and 2.5% score +0.48% and +0.82% on the
 //     same 1,000 windows, so 3% sits in the middle of it; widening RAY's stop to 6-6.5% was tested and
-//     dropped (it costs -1.2 to -1.5 points on crash-then-rally with no fresh-drift gain).
+//     dropped (it costs -1.2 to -1.5 points on crash-then-rally with no fresh-drift gain). Verified by the
+//     kit's local grader on the practice window, v4 scores exactly 1,064,051,486,343 pBTC (final 1.0846 BTC,
+//     worst drawdown 1.90%, 3 trades) -- identical to v3, as designed: no stop fires on the practice window.
 //   - After a stop-out it stays in BTC for the rest of the window: no re-entry. v2 re-entered at 33% of total
 //     holdings on a new 12-close high at least 1% above the exit price, on the theory that a V-shaped recovery
 //     should be ridden. The sweep says that theory loses: re-entering buys back into a market that has just
@@ -44,9 +46,10 @@
 //     repeating) no-re-entry beats v2's re-entry by +0.76% of mean score (0.9949 vs 0.9873) and wins 612 of
 //     1,000 paired windows, with the 10th percentile 2.1 points better (0.912 vs 0.892); the gain replicates on
 //     two further independent seed sets (200 windows: +0.65% and +0.79% mean, winning 120/200 each). The
-//     pays is a flat, mean-reverting market (artificial flat stress window: v2 0.9200 vs v3 0.8938), where the
-//     stop fires on noise and the price comes back -- accepted, because a trending or drifting window is the
-//     far more likely final, and in the V-shaped crash-then-rally stress the re-entry never even fires
+//     one scenario where re-entry pays is a flat, mean-reverting market (artificial flat stress window:
+//     v2 0.9200 vs v3 0.8938), where the stop fires on noise and the price comes back -- accepted, because
+//     a trending or drifting window is the far more likely final, and in the V-shaped crash-then-rally
+//     stress the re-entry never even fires
 //     (v2 and v3 both score 1.0413 there, 4 trades each). A stricter re-entry (24-close high, +2% or +3%
 //     above the exit) keeps only about half the gain (+0.4-0.6% mean), and re-entering ETH alone keeps even
 //     less (+0.5%), so the clean rule is: once out, stay out.
