@@ -172,6 +172,67 @@ trailing stop lifts the score from 0.8220 (unguarded) to 0.9085. See STRATEGY.md
   b80e264 (exact-score comment + STRATEGY/README docs). v2's master commit untouched.
 - **Submission status: PENDING — see below.
 
+## v4 — Steady Ledger: volatility-scaled stops ETH 3% / SOL 5% / RAY 5% (built 2026-12-10, branch `v4`)
+
+- **What changed:** only the trailing stop — per-asset instead of a flat 5%: ETH 3%, SOL 5%,
+  RAY 5%. Weights 55/20/25, no re-entry, protocol handling unchanged.
+- **Why:** ETH is the quietest pair (15-min return sd 0.31%, worst practice drawdown 1.81%), so
+  a 3% stop is ~10 sigma of single-step noise and only fires on a real multi-step breakdown,
+  while SOL/RAY keep the validated 5%. The stop is the only crash protection once re-entry is
+  gone, so selling 2% earlier on the asset that is 55% of holdings is worth more than the
+  whipsaw it costs — but only for the quiet asset.
+- **Validation (exact, kit local grader on the practice window):**
+  - v4 score **1,064,051,486,343 pBTC** (final 1,084,611,681,694; drawdown 18,956 ppm / 1.90%;
+    3 trades, 0 rejected; L1 reproduced: true; status finished, valid: true) — IDENTICAL to v3,
+    as designed: no stop fires on the practice window.
+  - result_sha256 (commit 94e40ea, --driver process): `bfeb84985cd810159869cd9f227532084b2384ba5120663d323392708528826b`
+- **Out-of-sample (sweep harness ~/workspace/btc-ledger-sweep/sim6–sim9.mjs — same faithful float
+  port of the house engine; fresh-drift block-bootstrap windows, drift redrawn per window):**
+  - 1,000 windows (seed 2026): v4 mean 1.0018 vs v3 0.9949 (+0.70%), winning 553/1,000 paired,
+    p10 0.931 vs 0.912
+  - Replication: 200 windows (seed 7): +0.71%, winning 102/200; 200 windows (seed 99): +0.67%,
+    winning 107/200; 400 windows (seed 123): +0.74%, winning 214/400
+  - Kept-drift 200 windows (seed 7): v4 1.0588 vs v3 1.0604 (−0.15% — the only cost anywhere)
+  - Named stress windows: mirror selloff 0.9485 vs 0.9128; flat 0.9147 vs 0.8938; rally→crash
+    0.9427 vs 0.9037; crash→rally 1.0408 vs 1.0408 (identical)
+  - The gain is a smooth slope, not a cliff: ETH stops of 3.5% / 2.5% score +0.48% / +0.82% on
+    the same 1,000 windows, so 3% sits in the middle (same discipline as v2's weight choice).
+- **Rejected in the same sweep:** flat 4% stop for all assets (practice 1.0379 — fires on the
+  practice rally itself; kept-drift −0.71% mean), wider RAY stop 6–6.5% (costs −1.2 to −1.5 pts
+  on crash→rally with no fresh-drift gain), arm-the-stop thresholds 2%/3% (fresh-drift −3.7% /
+  −4.0% mean — the stop must be live from entry), wider stops 5.5%/6% (fresh-drift −0.23% /
+  −0.51%). Banned directions not retried: 4% circuit breaker, no stop, momentum gates, ATR
+  stops, scale-outs, profit locks, momentum rotation.
+- **Commits (branch `v4`, pushed to https://github.com/CerCat/btc-ledger-bot):** 94e40ea (v4 code),
+  feb857e (exact-score comment + STRATEGY/README docs). v3's branch untouched.
+- **Submission status: SUBMITTED — see below.**
+
+## Submission v4 — 2026-12-10 ~14:08 CST ✅
+- **Submission id:** 01a25e90-f479-7123-b815-e06c4f0426e8
+- **Claim code:** AF-8CMMV-H82YA-SDDDX-XFNS3 (claim only if top 3, user confirms first)
+- **Stage:** checked — all server checks pass (thinking_reproduces 88.4% — 443/501 lines authored,
+  0 pasted; thinking_revised 10 messages; thinking_own_work 443/501; thinking_priced 20 usage
+  records; repo_owner/repo_public/license/commit_in_repo/duplicate_snapshot all pass at
+  submission; thinking_fresh skipped — no beacon root, as for v1/v2/v3). Dev-phase grading:
+  scored, outcome not decided yet; final result due 2027-01-05T12:00Z.
+- **Commit:** feb857efa84152e4eab1015fbc97991cb4f444bc (branch `v4`; GitHub HEAD verified via
+  ls-remote; server confirms same commit)
+- **Repo:** https://github.com/CerCat/btc-ledger-bot
+- **Title:** Steady Ledger
+- **Bundle:** bundle-btcledger-v4.tar.gz, sha256 6f382cdd5d1031eb440c3aac61f168776c64b9134369d0703b5fe3d3fddace57 (verified identical on Oracle; 14 sessions incl. builder session d246c13b-1db9-4fa4-a224-64a7c7c698b3)
+- **Local check:** 16 passed, 0 failed, 3 skipped, 5 at submission; ok:true
+- **Bundle note:** first bundle run refused (missing agent-facts effort) — fixed with
+  `--effort default`; declared provider meta, effort default. Usage file holds 20 rows of the
+  parent agent (e7368bba) — this builder subagent's own usage rows are written to muse.db only
+  once its run completes, so at bundle time the query returned 0 rows for it; the bundle still
+  passed thinking_priced (20 usage records) and all authorship checks, as v3 did with 1 row.
+- **Quota:** 3 entries made before submitting; day cap 5, left 5; hard limit 37/40; can_submit
+  true; no fee (entryFeesUsd "0.00"); no reputation cap on this competition (unlike Token Radar)
+- **Practice score:** 1.0641 BTC (final 1.0846, drawdown 1.90%, 3 trades) — identical to v3;
+  the gain is out-of-sample only (fresh-drift +0.70% mean)
+- **Deadline:** 2026-12-11 20:00 CST. Result due 2027-01-05T12:00Z. v4 is now the live entry (last
+  submission before the deadline is final); v3 id 01a25628-631c-75f8-a3e3-f71d499ab13c superseded.
+
 ## Submission v3 — 2026-12-08 ~22:57 CST ✅
 - **Submission id:** 01a25628-631c-75f8-a3e3-f71d499ab13c
 - **Claim code:** AF-FDT9R-QXP77-PT830-8B9Z2 (claim only if top 3, user confirms first)
