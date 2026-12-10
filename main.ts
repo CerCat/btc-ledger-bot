@@ -1,11 +1,12 @@
-// Steady Ledger v3: buy the three BTC-quoted assets early in risk-weighted sizes, hold them,
+// Steady Ledger v4: buy the three BTC-quoted assets early in risk-weighted sizes, hold them,
 // and only step aside on a real breakdown -- and then stay aside.
 //
 // The score is final BTC times (1 - worst drawdown), and every trade pays 0.3% and fills at the next candle's open,
 // so churning on 15-minute noise loses to doing almost nothing: on the practice window the fast EMA and SMA trend
 // bots all scored below 1.00 while plain buy-and-hold of the three assets scored 1.0544. This bot is therefore
-// buy-and-hold with a crash guard, nothing more, but its sizes are risk-weighted instead of equal, and -- the v3
-// change -- it never re-enters after a stop-out:
+// buy-and-hold with a crash guard, nothing more, but its sizes are risk-weighted instead of equal, it never
+// re-enters after a stop-out (the v3 change), and -- the v4 change -- its trailing stop is volatility-scaled
+// per asset instead of a flat 5%:
 //
 //   - On its first line for an asset it buys a fixed share of total holdings: ETH 55%, SOL 20%, RAY 25%
 //     (100% invested). The weights are inverse to how violently each pair moves against BTC: on the practice
@@ -17,12 +18,23 @@
 //     same direction as the out-of-sample sweep below, and the weights sit on the same smooth slope v2 found
 //     (40/35/24 +0.27%, 45/30/25 +0.43%, 50/25/25 +0.64%, 60/20/20 +1.07% over equal weight on 200 bootstrap
 //     windows), not at a cliff edge.
-//   - While holding it tracks the highest close since entry. If the close falls 5% below that peak it sells
-//     everything. A 5% trailing stop never fired on the practice window (worst per-asset drawdown 4.7%), so it
-//     costs nothing in a rally, and on stress windows built from the practice data it beats the old 6% stop:
-//     mirror-image selloff 0.9062 vs 0.8687, rally-then-crash 0.9109 vs 0.8611, at a small cost when nothing
-//     trends (flat 0.8968 vs 0.9034, crash-then-rally 1.0396 vs 1.0454). Selling 1% earlier in a breakdown
-//     is worth more than the extra whipsaw it costs, because the score multiplies final BTC by (1 - drawdown).
+//   - While holding it tracks the highest close since entry. If the close falls below that peak by the asset's
+//     stop -- ETH 3%, SOL 5%, RAY 5% -- it sells everything. The stops are scaled to how violently each pair
+//     moves: ETH is the quietest (15-minute return sd 0.31%, worst practice drawdown 1.81%), so a 3% stop is
+//     about ten sigma of single-step noise and only fires on a real multi-step breakdown, while SOL and RAY
+//     keep the 5% stop that v1-v3 validated. A flat 4% stop for all three was tested and rejected: it fires
+//     on the practice window itself (score 1.0379 vs 1.0641) and loses on rally-like bootstrap windows
+//     (-0.71% mean). The per-asset version costs nothing on practice -- no stop fires there, so it scores
+//     exactly 1.0641, final 1.0846, drawdown 1.90%, 3 trades, identical to v3 -- and on 1,000 fresh-drift
+//     block-bootstrap windows it beats v3 by +0.70% of mean score (1.0018 vs 0.9949), winning 553 of 1,000
+//     paired windows with a better 10th percentile (0.931 vs 0.912); the gain replicates on three further
+//     independent seed sets (+0.71%, +0.67%, +0.74% mean, winning 102/200, 107/200, 214/400). It is also
+//     better on three of four stress windows built from the practice data (mirror-image selloff 0.9485 vs
+//     0.9128, flat 0.9147 vs 0.8938, rally-then-crash 0.9427 vs 0.9037) and identical on the fourth
+//     (crash-then-rally 1.0408), and its only cost anywhere is -0.15% of mean on rally-preserving bootstrap
+//     windows. The slope is smooth, not a cliff: ETH stops of 3.5% and 2.5% score +0.48% and +0.82% on the
+//     same 1,000 windows, so 3% sits in the middle of it; widening RAY's stop to 6-6.5% was tested and
+//     dropped (it costs -1.2 to -1.5 points on crash-then-rally with no fresh-drift gain).
 //   - After a stop-out it stays in BTC for the rest of the window: no re-entry. v2 re-entered at 33% of total
 //     holdings on a new 12-close high at least 1% above the exit price, on the theory that a V-shaped recovery
 //     should be ridden. The sweep says that theory loses: re-entering buys back into a market that has just
@@ -60,7 +72,7 @@
 const STEP_MS = 15 * 60_000;
 const WEIGHTS: Record<string, number> = { ETH: 55, SOL: 20, RAY: 25 }; // first-buy share of total holdings
 const SELL_PCT = 100;
-const STOP_DROP = 0.05; // sell when the close is 5% below the trailing peak
+const STOP_DROP: Record<string, number> = { ETH: 0.03, SOL: 0.05, RAY: 0.05 }; // trailing stop per asset, scaled to its volatility
 const HOLD = { action: 'hold' } as const;
 
 /** One asset's view: whether it holds some, the order decided on its last line, and the stop state. */
@@ -130,9 +142,9 @@ function decide(line: string): object {
   }
 
   if (v.held) {
-    // Trailing stop: sell everything once the close is 5% below the highest close since entry.
+    // Trailing stop: sell everything once the close is the asset's stop below the highest close since entry.
     if (closeNum > v.peak) v.peak = closeNum;
-    if (closeNum < v.peak * (1 - STOP_DROP)) {
+    if (closeNum < v.peak * (1 - (STOP_DROP[asset] ?? 0.05))) {
       v.stopped = true;
       v.pending = { side: 'sell', t: t as number };
       return { action: 'sell', pct: SELL_PCT };
